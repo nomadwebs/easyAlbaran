@@ -21,7 +21,15 @@ $pdo = getPdo($config);
 try {
     $pdo->beginTransaction();
 
-    $albaranNumber = 'ALB-' . date('Ymd-His');
+    $year = date('y');
+    $seqStmt = $pdo->prepare(
+        "SELECT MAX(CAST(SUBSTRING_INDEX(SUBSTRING(albaran_number, 5), '/', 1) AS UNSIGNED))
+         FROM albaran_headers
+         WHERE albaran_number LIKE :pattern"
+    );
+    $seqStmt->execute([':pattern' => 'ALB-%/' . $year]);
+    $lastNum = (int) $seqStmt->fetchColumn();
+    $albaranNumber = 'ALB-' . str_pad((string) ($lastNum + 1), 4, '0', STR_PAD_LEFT) . '/' . $year;
 
     $headerStmt = $pdo->prepare(
         'INSERT INTO albaran_headers (albaran_number, date, lot_number, client_name, client_tax_id, client_address, client_email, created_by)

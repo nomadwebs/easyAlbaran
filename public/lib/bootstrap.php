@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 session_start();
 
-$config = require __DIR__ . '/../config.php';
+$config = require __DIR__ . '/../../config.php';
 
-function jsonResponse(array $payload, int $status = 200): void
+function jsonResponse(array $payload, int $status = 200): never
 {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');

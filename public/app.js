@@ -28,16 +28,30 @@ const apiFetch = async (url, options = {}) => {
   return data;
 };
 
+const updateLineCalc = (tr) => {
+  const bultos = Number(tr.querySelector('.bultos').value || 0);
+  const tara   = Number(tr.querySelector('.tara').value   || 0);
+  const peso   = Number(tr.querySelector('.peso').value   || 0);
+  const tarifa = Number(tr.querySelector('.tarifa').value || 0);
+
+  const totalPeso = Math.max(0, peso - tara);
+  const importe   = totalPeso * tarifa;
+
+  tr.querySelector('.total_peso').value      = totalPeso.toFixed(2);
+  tr.querySelector('.line-importe').textContent = format(importe) + ' €';
+};
+
 const createLineRow = () => {
   const tr = document.createElement('tr');
   tr.className = 'border-b';
   tr.innerHTML = `
-    <td class="p-1"><input type="number" min="0" step="0.01" class="line-input bultos border rounded px-2 py-1 w-24" value="0"></td>
+    <td class="p-1"><input type="number" min="0" step="0.01" class="line-input bultos border rounded px-2 py-1 w-20" value="0"></td>
     <td class="p-1"><input class="line-input article_name border rounded px-2 py-1 w-full" placeholder="Artículo"></td>
     <td class="p-1"><input type="number" min="0" step="0.01" class="line-input tara border rounded px-2 py-1 w-24" value="0"></td>
     <td class="p-1"><input type="number" min="0" step="0.01" class="line-input peso border rounded px-2 py-1 w-24" value="0"></td>
     <td class="p-1"><input type="number" min="0" step="0.01" class="line-input tarifa border rounded px-2 py-1 w-24" placeholder="Opcional"></td>
-    <td class="p-1"><input type="number" min="0" step="0.01" class="line-input total_peso border rounded px-2 py-1 w-28" value="0"></td>
+    <td class="p-1"><input type="number" readonly class="line-input total_peso bg-slate-50 border rounded px-2 py-1 w-28" value="0"></td>
+    <td class="p-1 text-right line-importe font-medium whitespace-nowrap">0.00 €</td>
     <td class="p-1"><button class="remove-line text-red-600">Eliminar</button></td>
   `;
 
@@ -46,7 +60,12 @@ const createLineRow = () => {
     calculateTotals();
   });
 
-  tr.querySelectorAll('.line-input').forEach((input) => input.addEventListener('input', calculateTotals));
+  tr.querySelectorAll('.line-input:not([readonly])').forEach((input) => {
+    input.addEventListener('input', () => {
+      updateLineCalc(tr);
+      calculateTotals();
+    });
+  });
 
   linesBody.appendChild(tr);
 };
@@ -66,14 +85,14 @@ const collectLines = () => {
 const calculateTotals = () => {
   const lines = collectLines();
   const totals = lines.reduce((acc, line) => {
-    acc.bultos += Number(line.bultos || 0);
-    acc.peso += Number(line.total_peso || 0);
+    acc.bultos  += Number(line.bultos     || 0);
+    acc.peso    += Number(line.total_peso || 0);
     acc.importe += Number(line.total_peso || 0) * Number(line.tarifa || 0);
     return acc;
   }, { bultos: 0, peso: 0, importe: 0 });
 
-  document.getElementById('totalBultos').textContent = format(totals.bultos);
-  document.getElementById('totalPeso').textContent = format(totals.peso);
+  document.getElementById('totalBultos').textContent  = format(totals.bultos);
+  document.getElementById('totalPeso').textContent    = format(totals.peso);
   document.getElementById('totalImporte').textContent = format(totals.importe);
 };
 

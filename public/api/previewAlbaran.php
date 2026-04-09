@@ -29,5 +29,12 @@ $lineStmt = $pdo->prepare('SELECT * FROM albaran_lines WHERE header_id = :id ORD
 $lineStmt->execute([':id' => $id]);
 $lines = $lineStmt->fetchAll();
 
+// Embed logo as base64 to avoid URL resolution issues when printing
+$logoPath = __DIR__ . '/../public/' . basename((string) $config['company']['logo_url']);
+if (file_exists($logoPath)) {
+    $mime = mime_content_type($logoPath) ?: 'image/png';
+    $config['company']['logo_url'] = 'data:' . $mime . ';base64,' . base64_encode((string) file_get_contents($logoPath));
+}
+
 header('Content-Type: text/html; charset=utf-8');
 echo renderAlbaranHtml($header, $lines, $config['company']);
