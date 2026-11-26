@@ -1,19 +1,45 @@
+-- Esquema completo para una instalación nueva.
+-- Para una base de datos existente usa los scripts de sql/migrations/.
 CREATE DATABASE IF NOT EXISTS easy_albaran CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE easy_albaran;
+
+CREATE TABLE IF NOT EXISTS clients (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  tax_id VARCHAR(40) NULL,
+  address VARCHAR(255) NULL,
+  email VARCHAR(120) NULL,
+  phone VARCHAR(40) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS products (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  tarifa DECIMAL(10,2) NULL,
+  description TEXT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS albaran_headers (
   id INT AUTO_INCREMENT PRIMARY KEY,
   albaran_number VARCHAR(40) NOT NULL UNIQUE,
   date DATE NOT NULL,
   lot_number VARCHAR(60) NULL,
+  client_id INT NULL,
   client_name VARCHAR(150) NOT NULL,
   client_tax_id VARCHAR(40) NULL,
   client_address VARCHAR(255) NULL,
   client_email VARCHAR(120) NULL,
+  status ENUM('activo', 'anulado') NOT NULL DEFAULT 'activo',
+  emailed_at DATETIME NULL,
   created_by VARCHAR(80) NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_albaran_headers_client FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS albaran_lines (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -26,4 +52,4 @@ CREATE TABLE IF NOT EXISTS albaran_lines (
   total_peso DECIMAL(10,2) NOT NULL DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_albaran_lines_header FOREIGN KEY (header_id) REFERENCES albaran_headers(id) ON DELETE CASCADE
-);
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

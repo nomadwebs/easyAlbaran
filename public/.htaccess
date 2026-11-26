@@ -1,0 +1,6 @@
+# Que el navegador compruebe siempre si hay una versión nueva de la interfaz.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

@@ -4,42 +4,45 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Setup
 
-1. Initialize the database:
+1. Initialize the database (fresh install):
    ```bash
    mysql -u root -p < sql/schema.sql
    ```
-2. Review `config.php` — adjust DB credentials, SMTP settings, and company info.
-3. Start the dev server:
+   Existing databases are upgraded by running the scripts in `sql/migrations/` in order (e.g. from phpMyAdmin).
+2. Copy `config_example.php` to `config.php` (gitignored) and adjust DB, SMTP and company info. `config.php` picks the local DB when the host is `localhost`/`127.0.0.1` (or CLI) and the production DB otherwise.
+3. Run locally either via XAMPP at `http://localhost/easyAlbaran/public/` or:
    ```bash
    php -S localhost:8000 -t public
    ```
-4. Open `http://localhost:8000`. Default credentials: `admin` / `frutas123` (set in `config.php`).
+4. Login credentials are set in `config.php` (`auth`); never commit real ones — the repo is public.
 
-There is no build system, package manager (Composer/npm), test framework, or linter configured.
+There is no build system, test framework, or linter. The only third-party code is dompdf, vendored (release bundle, no Composer) in `vendor/dompdf/`.
 
 ## Architecture
 
-**Stack**: PHP (no framework) + Vanilla JS + Tailwind CSS (CDN) + MySQL via PDO.
+**Stack**: PHP 8.1+ (no framework) + Vanilla JS + Tailwind CSS (CDN) + MySQL/MariaDB via PDO.
 
-The app is a delivery-note (albarán) manager for a fruit company. It follows a simple two-layer architecture:
+Delivery-note (albarán) manager for a fruit company:
 
-- **`public/`** — SPA frontend. `index.html` + `app.js` handle all UI, form logic, real-time totals calculation, and `fetch()` calls to the API.
-- **`api/`** — PHP endpoints returning JSON (except `previewAlbaran.php` which returns HTML). Each file is a standalone request handler.
-- **`lib/bootstrap.php`** — Shared utilities: `getPdo()`, `requireAuth()`, `jsonResponse()`, `requireMethod()`. Every API file includes this.
-- **`config.php`** — Single source of truth for DB, SMTP, company info, and auth credentials.
-- **`sql/schema.sql`** — Creates `easy_albaran` DB with two tables: `albaran_headers` and `albaran_lines` (one-to-many).
+- **`public/`** — web root. `index.html` + `app.js` are a small SPA with three tabs: Albaranes, Clientes, Productos. All API calls use paths relative to `index.html` (`api/...`) so it works both as web root and under a subfolder.
+- **`public/api/`** — one PHP file per action, returning JSON (except `previewAlbaran.php` → HTML and `pdfAlbaran.php` → PDF).
+- **`public/lib/bootstrap.php`** — `getPdo()`, `requireAuth()`, `requirePostMethod()`, `jsonResponse()`, `readJsonBody()`, `serverError()`. Every API file includes this.
+- **`public/lib/albaran_repository.php`** — shared albarán logic: input validation/normalization (net weight is recomputed server-side), numbering, line inserts, `fetchAlbaran()`, logo embedding.
+- **`public/lib/albaran_pdf_template.php`** — `renderAlbaranHtml()` (table-based layout so dompdf renders it) and `renderAlbaranPdf()`.
+- **`public/lib/smtp_mailer.php`** — socket SMTP (SSL 465 or STARTTLS 587) with attachments and optional `Reply-To` (`smtp.reply_to`). Email is disabled while `smtp.password` is empty. The send dialog (`#emailDialog` in `index.html`) lets the user add an optional extra paragraph; its live preview in `renderEmailPreview()` must stay in sync with the body built in `sendAlbaran.php`.
+- **`config.php`** (project root, outside web root) — DB, SMTP, company info, auth.
 
-**Auth**: Session-based. `requireAuth()` in bootstrap checks `$_SESSION['authenticated']`. Credentials live in `config.php['auth']`.
+**Data model** (`sql/schema.sql`): `clients`, `products` (name, tarifa €/kg, description — internal note, not printed), `albaran_headers` (client data is copied as a snapshot; `client_id` is an optional link, `ON DELETE SET NULL`; `status` is `activo`/`anulado`), `albaran_lines` (`ON DELETE CASCADE`).
 
-**PDF**: No PDF library. `previewAlbaran.php` renders print-ready HTML from `lib/albaran_pdf_template.php`. Users print-to-PDF from the browser.
+**Albaranes are never deleted**: they are cancelled (`status = 'anulado'`) and can be reactivated; cancelled ones cannot be edited. Numbers look like `0001-26`, sequential per year of the albarán date (optional per-year starting number in `config.php` → `albaran.first_numbers`), and are kept when editing.
 
-**Email**: Custom socket-based SMTP in `lib/smtp_mailer.php` (no external library). Configured via `config.php['smtp']`.
-
-**Transactions**: `postAlbaran.php` uses a PDO transaction to atomically insert the header and all line items. Auto-generates IDs like `ALB-YYYYMMDD-HHmmss`.
+**Preview before saving**: the form is POSTed (field `payload`, JSON) to `previewAlbaran.php` in a new tab.
 
 ## Key conventions
 
-- All API responses use the shape `{ success, message, data?, error? }`.
-- Prepared statements are used everywhere — no raw string interpolation in SQL.
-- `ob_start` / `ob_get_clean` is used in template files to capture HTML output.
-- No ORM, no migrations system — schema changes require manual SQL.
+- All JSON responses use the shape `{ success, message, data? }`. Technical error details go to the PHP error log via `serverError()`, not to the client (exception: SMTP errors are shown so the mail setup can be fixed).
+- Prepared statements everywhere — no string interpolation in SQL.
+- Escape everything inserted with `innerHTML` in `app.js` using `esc()`.
+- User feedback goes through `notify(type, message, { title, items, key, timeout })` in `app.js` (toasts: `error`/`warning` persist, `success`/`info` auto-dismiss; same `key` replaces). The albarán form is validated client-side (`validateAlbaranForm()`, mirroring `normalizeAlbaranInput()`) before preview/save, so errors never open a new tab.
+- Bump the `?v=` on `<script src="app.js?v=N">` in `index.html` whenever `app.js` changes (stale cached JS leaves the page blank).
+- No ORM, no migration runner — schema changes go in a new `sql/migrations/NNN_*.sql` file and in `sql/schema.sql`.

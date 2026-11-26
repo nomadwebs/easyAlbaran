@@ -6,7 +6,7 @@ require __DIR__ . '/../lib/bootstrap.php';
 
 requirePostMethod();
 
-$body = json_decode((string) file_get_contents('php://input'), true);
+$body = readJsonBody();
 $username = trim((string) ($body['username'] ?? ''));
 $password = trim((string) ($body['password'] ?? ''));
 
@@ -18,6 +18,7 @@ if ($username !== $config['auth']['username'] || $password !== $config['auth']['
     jsonResponse(['success' => false, 'message' => 'Credenciales inválidas'], 401);
 }
 
+session_regenerate_id(true);
 $_SESSION['authenticated'] = true;
 $_SESSION['username'] = $username;
 

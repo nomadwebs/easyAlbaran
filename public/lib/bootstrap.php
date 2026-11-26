@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+date_default_timezone_set('Europe/Madrid');
+
 session_start();
 
 $config = require __DIR__ . '/../../config.php';
@@ -28,6 +30,21 @@ function requireAuth(): void
     }
 }
 
+/** @return array<string,mixed> */
+function readJsonBody(): array
+{
+    $body = json_decode((string) file_get_contents('php://input'), true);
+
+    return is_array($body) ? $body : [];
+}
+
+/** Registra el detalle técnico en el log de PHP y devuelve un mensaje genérico al usuario. */
+function serverError(string $message, Throwable $throwable): never
+{
+    error_log('[easyAlbaran] ' . $message . ': ' . $throwable->getMessage());
+    jsonResponse(['success' => false, 'message' => $message], 500);
+}
+
 function getPdo(array $config): PDO
 {
     $db = $config['db'];
@@ -39,6 +56,6 @@ function getPdo(array $config): PDO
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
     } catch (PDOException $exception) {
-        jsonResponse(['success' => false, 'message' => 'Error de conexión a la base de datos', 'error' => $exception->getMessage()], 500);
+        serverError('Error de conexión a la base de datos', $exception);
     }
 }

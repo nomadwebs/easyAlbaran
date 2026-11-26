@@ -4,99 +4,249 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Easy Albarán</title>
+  <link rel="icon" href="logoalkana.png" />
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-slate-100 min-h-screen">
+  <dialog id="emailDialog" class="rounded-xl shadow-xl p-0 w-[calc(100%-2rem)] max-w-lg backdrop:bg-slate-900/40">
+    <form id="emailForm" class="p-5 space-y-4">
+      <h3 id="emailDialogTitle" class="text-lg font-semibold">Enviar albarán</h3>
+      <label class="block text-sm">Para *
+        <input name="to" type="email" required placeholder="email@cliente.com" class="mt-1 w-full border rounded px-3 py-2" />
+      </label>
+      <label class="block text-sm">Texto adicional <span class="text-slate-500">(opcional)</span>
+        <textarea name="message" rows="3" maxlength="2000" placeholder="Si lo dejas vacío se envía solo el texto por defecto" class="mt-1 w-full border rounded px-3 py-2"></textarea>
+      </label>
+      <div>
+        <div class="text-sm font-medium mb-1">Así se verá el correo <span class="text-slate-500 font-normal">(con el albarán en PDF adjunto)</span></div>
+        <div id="emailPreview" class="whitespace-pre-line text-sm bg-slate-50 border rounded p-3 text-slate-700"></div>
+        <p id="emailReplyNote" class="text-xs text-slate-500 mt-1"></p>
+      </div>
+      <p id="emailError" role="alert" class="hidden text-sm bg-red-50 border border-red-300 text-red-800 rounded p-2"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="emailCancelBtn" class="bg-slate-200 px-4 py-2 rounded">Cancelar</button>
+        <button id="emailSendBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">Enviar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toastContainer" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 space-y-2" aria-live="polite"></div>
+
   <main class="max-w-6xl mx-auto p-4 md:p-8">
-    <section id="loginView" class="max-w-md mx-auto bg-white shadow rounded-xl p-6 mt-20">
-      <h1 class="text-2xl font-bold mb-6">Login</h1>
+    <p id="bootMessage" class="text-center text-slate-500 mt-20">Cargando…</p>
+    <section id="loginView" class="hidden max-w-md mx-auto bg-white shadow rounded-xl p-6 mt-16">
+      <img src="logoalkana.png" alt="Logo" class="company-logo h-16 mx-auto mb-4 object-contain" />
+      <h1 class="text-2xl font-bold mb-6 text-center">Acceso</h1>
       <form id="loginForm" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium">Usuario</label>
-          <input id="username" class="w-full border rounded px-3 py-2" required />
+          <label for="username" class="block text-sm font-medium">Usuario</label>
+          <input id="username" autocomplete="username" class="w-full border rounded px-3 py-2" required />
         </div>
         <div>
-          <label class="block text-sm font-medium">Contraseña</label>
-          <input id="password" type="password" class="w-full border rounded px-3 py-2" required />
+          <label for="password" class="block text-sm font-medium">Contraseña</label>
+          <input id="password" type="password" autocomplete="current-password" class="w-full border rounded px-3 py-2" required />
         </div>
-        <button class="bg-green-600 text-white px-4 py-2 rounded w-full">Entrar</button>
+        <button class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded w-full">Entrar</button>
       </form>
       <p id="loginMessage" class="text-sm mt-3"></p>
     </section>
 
     <section id="appView" class="hidden space-y-6">
-      <header class="bg-white shadow rounded-xl p-4 flex items-center justify-between">
-        <h2 class="text-xl font-bold">Generador de albaranes</h2>
+      <header class="bg-white shadow rounded-xl p-4 flex flex-wrap items-center gap-4 justify-between">
+        <div class="flex items-center gap-3">
+          <img src="logoalkana.png" alt="Logo" class="company-logo h-12 object-contain" />
+          <h2 id="companyName" class="text-lg font-bold hidden sm:block"></h2>
+        </div>
+        <nav class="flex gap-1 text-sm">
+          <button data-tab="albaranes" class="tab-btn px-3 py-2 rounded">Albaranes</button>
+          <button data-tab="clientes" class="tab-btn px-3 py-2 rounded">Clientes</button>
+          <button data-tab="productos" class="tab-btn px-3 py-2 rounded">Productos</button>
+        </nav>
         <button id="logoutBtn" class="text-sm bg-slate-700 text-white px-3 py-2 rounded">Salir</button>
       </header>
 
-      <section class="bg-white shadow rounded-xl p-4">
-        <h3 class="font-semibold mb-3">Datos de cliente</h3>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <input id="client_name" placeholder="Nombre cliente" class="border rounded px-3 py-2" />
-          <input id="client_tax_id" placeholder="NIF/CIF" class="border rounded px-3 py-2" />
-          <input id="client_email" placeholder="Email" class="border rounded px-3 py-2" />
-          <input id="client_address" placeholder="Dirección" class="border rounded px-3 py-2 md:col-span-2" />
-          <input id="date" type="date" class="border rounded px-3 py-2" />
-          <input id="lot_number" placeholder="Número de lote (opcional)" class="border rounded px-3 py-2" />
-        </div>
-      </section>
+      <!-- ===== Albaranes ===== -->
+      <div id="tab-albaranes" class="tab-panel space-y-6">
+        <section id="albaranForm" class="bg-white shadow rounded-xl p-4 space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="formTitle" class="text-lg font-semibold">Nuevo albarán</h3>
+            <button id="newAlbaranBtn" class="text-sm bg-slate-200 px-3 py-2 rounded">Nuevo / limpiar</button>
+          </div>
 
-      <section class="bg-white shadow rounded-xl p-4">
-        <div class="flex justify-between items-center mb-3">
-          <h3 class="font-semibold">Líneas</h3>
-          <button id="addLineBtn" class="bg-slate-200 px-3 py-2 rounded text-sm">+ Añadir línea</button>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm" id="linesTable">
-            <thead>
-              <tr class="bg-slate-50">
-                <th class="p-2 text-left">Bultos</th>
-                <th class="p-2 text-left">Artículo</th>
-                <th class="p-2 text-left">Tara (kg)</th>
-                <th class="p-2 text-left">Peso bruto (kg)</th>
-                <th class="p-2 text-left">Tarifa (€/kg)</th>
-                <th class="p-2 text-left">Peso neto (kg)</th>
-                <th class="p-2 text-left">Importe (€)</th>
-                <th class="p-2"></th>
-              </tr>
-            </thead>
-            <tbody id="linesBody"></tbody>
-          </table>
-        </div>
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h4 class="font-semibold">Datos de cliente</h4>
+              <button id="saveClientFromFormBtn" class="text-sm text-green-700 underline">Guardar como cliente nuevo</button>
+            </div>
+            <input type="hidden" id="client_id" />
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input id="client_name" list="clientsDatalist" autocomplete="off" placeholder="Nombre cliente (escribe para buscar)" class="border rounded px-3 py-2" />
+              <input id="client_tax_id" placeholder="NIF/CIF" class="border rounded px-3 py-2" />
+              <input id="client_email" type="email" placeholder="Email" class="border rounded px-3 py-2" />
+              <input id="client_address" placeholder="Dirección" class="border rounded px-3 py-2 md:col-span-2" />
+              <input id="date" type="date" class="border rounded px-3 py-2" />
+              <input id="lot_number" placeholder="Número de lote (opcional)" class="border rounded px-3 py-2" />
+            </div>
+            <datalist id="clientsDatalist"></datalist>
+          </div>
 
-        <div class="mt-4 text-right space-y-1">
-          <div>Total bultos: <span id="totalBultos">0.00</span></div>
-          <div>Total peso neto: <span id="totalPeso">0.00</span> kg</div>
-          <div class="font-semibold">Total importe: <span id="totalImporte">0.00</span> €</div>
-        </div>
+          <div>
+            <div class="flex justify-between items-center mb-3">
+              <h4 class="font-semibold">Líneas</h4>
+              <button id="addLineBtn" class="bg-slate-200 px-3 py-2 rounded text-sm">+ Añadir línea</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm" id="linesTable">
+                <thead>
+                  <tr class="bg-slate-50">
+                    <th class="p-2 text-left">Bultos</th>
+                    <th class="p-2 text-left">Artículo</th>
+                    <th class="p-2 text-left">Peso bruto (kg)</th>
+                    <th class="p-2 text-left">Tara (kg)</th>
+                    <th class="p-2 text-left">Tarifa (€/kg)</th>
+                    <th class="p-2 text-left">Peso neto (kg)</th>
+                    <th class="p-2 text-right">Importe (€)</th>
+                    <th class="p-2"></th>
+                  </tr>
+                </thead>
+                <tbody id="linesBody"></tbody>
+              </table>
+            </div>
+            <datalist id="productsDatalist"></datalist>
 
-        <div class="mt-4 flex gap-2">
-          <button id="saveBtn" class="bg-green-600 text-white px-4 py-2 rounded">Guardar</button>
-          <button id="sendBtn" class="bg-blue-600 text-white px-4 py-2 rounded">Enviar PDF</button>
-        </div>
-        <p id="appMessage" class="mt-3 text-sm"></p>
-      </section>
+            <div class="mt-4 text-right space-y-1">
+              <div>Total bultos: <span id="totalBultos">0</span></div>
+              <div>Total peso neto: <span id="totalPeso">0,00</span> kg</div>
+              <div class="font-semibold">Total importe: <span id="totalImporte">0,00</span> €</div>
+            </div>
+          </div>
 
-      <section class="bg-white shadow rounded-xl p-4">
-        <h3 class="font-semibold mb-3">Albaranes creados</h3>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <thead>
-              <tr class="bg-slate-50">
-                <th class="p-2 text-left">Nº</th>
-                <th class="p-2 text-left">Fecha</th>
-                <th class="p-2 text-left">Cliente</th>
-                <th class="p-2 text-left">Lote</th>
-                <th class="p-2 text-left">Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="albaransList"></tbody>
-          </table>
-        </div>
-      </section>
+          <div class="flex flex-wrap gap-2">
+            <button id="previewBtn" class="bg-slate-600 text-white px-4 py-2 rounded">Previsualizar</button>
+            <button id="saveBtn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded">Guardar albarán</button>
+            <button id="cancelEditBtn" class="hidden bg-slate-200 px-4 py-2 rounded">Cancelar edición</button>
+          </div>
+          <div id="appMessage" class="text-sm"></div>
+        </section>
+
+        <section class="bg-white shadow rounded-xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="font-semibold">Albaranes creados</h3>
+            <div class="flex items-center gap-3 text-sm">
+              <label class="flex items-center gap-1"><input type="checkbox" id="showCancelled" /> Mostrar anulados</label>
+              <input id="albaranSearch" type="search" placeholder="Buscar nº, cliente o lote" class="border rounded px-3 py-1" />
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="bg-slate-50">
+                  <th class="p-2 text-left">Nº</th>
+                  <th class="p-2 text-left">Fecha</th>
+                  <th class="p-2 text-left">Cliente</th>
+                  <th class="p-2 text-left">Lote</th>
+                  <th class="p-2 text-right">Peso neto</th>
+                  <th class="p-2 text-right">Importe</th>
+                  <th class="p-2 text-left">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="albaransList"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===== Clientes ===== -->
+      <div id="tab-clientes" class="tab-panel hidden space-y-6">
+        <section class="bg-white shadow rounded-xl p-4">
+          <h3 id="clientFormTitle" class="font-semibold mb-3">Nuevo cliente</h3>
+          <form id="clientForm" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input type="hidden" name="id" />
+            <input name="name" placeholder="Nombre *" required class="border rounded px-3 py-2" />
+            <input name="tax_id" placeholder="NIF/CIF" class="border rounded px-3 py-2" />
+            <input name="email" type="email" placeholder="Email" class="border rounded px-3 py-2" />
+            <input name="address" placeholder="Dirección" class="border rounded px-3 py-2 md:col-span-2" />
+            <input name="phone" placeholder="Teléfono" class="border rounded px-3 py-2" />
+            <div class="md:col-span-3 flex gap-2">
+              <button class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded">Guardar cliente</button>
+              <button type="reset" class="bg-slate-200 px-4 py-2 rounded">Limpiar</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="bg-white shadow rounded-xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h3 class="font-semibold">Clientes</h3>
+            <input id="clientSearch" type="search" placeholder="Buscar" class="border rounded px-3 py-1 text-sm" />
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="bg-slate-50">
+                  <th class="p-2 text-left">Nombre</th>
+                  <th class="p-2 text-left">NIF/CIF</th>
+                  <th class="p-2 text-left">Email</th>
+                  <th class="p-2 text-left">Teléfono</th>
+                  <th class="p-2 text-left">Dirección</th>
+                  <th class="p-2 text-left">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="clientsList"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ===== Productos ===== -->
+      <div id="tab-productos" class="tab-panel hidden space-y-6">
+        <section class="bg-white shadow rounded-xl p-4">
+          <h3 id="productFormTitle" class="font-semibold mb-3">Nuevo producto</h3>
+          <form id="productForm" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <input type="hidden" name="id" />
+            <label class="md:col-span-3 text-sm">Nombre *
+              <input name="name" required class="w-full border rounded px-3 py-2" />
+            </label>
+            <label class="text-sm">Tarifa (€/kg)
+              <input name="tarifa" type="number" min="0" step="0.01" placeholder="Opcional" class="w-full border rounded px-3 py-2" />
+            </label>
+            <label class="md:col-span-4 text-sm">Descripción / notas
+              <textarea name="description" rows="2" placeholder="Anotaciones internas (opcional)" class="w-full border rounded px-3 py-2"></textarea>
+            </label>
+            <div class="md:col-span-4 flex gap-2">
+              <button class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded">Guardar producto</button>
+              <button type="reset" class="bg-slate-200 px-4 py-2 rounded">Limpiar</button>
+            </div>
+          </form>
+          <p class="text-xs text-slate-500 mt-2">Al elegir el producto en una línea del albarán se rellena su tarifa. La descripción es una nota interna: no sale en el albarán.</p>
+        </section>
+
+        <section class="bg-white shadow rounded-xl p-4">
+          <h3 class="font-semibold mb-3">Productos</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="bg-slate-50">
+                  <th class="p-2 text-left">Nombre</th>
+                  <th class="p-2 text-right">Tarifa (€/kg)</th>
+                  <th class="p-2 text-left">Descripción</th>
+                  <th class="p-2 text-left">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="productsList"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </section>
   </main>
-  <script src="app.js"></script>
+  <script>
+    // Si app.js falla al arrancar (p. ej. versión antigua en caché), no dejar la página en blanco.
+    window.addEventListener('error', () => {
+      const boot = document.getElementById('bootMessage');
+      if (boot) boot.textContent = 'No se pudo cargar la aplicación. Recarga la página con Cmd+Shift+R (Ctrl+F5 en Windows).';
+    });
+  </script>
+  <!-- Subir ?v= cada vez que cambie app.js para que el navegador no use la versión en caché. -->
+  <script src="app.js?v=6"></script>
 </body>
 </html>

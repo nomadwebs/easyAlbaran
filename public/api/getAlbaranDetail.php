@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../lib/bootstrap.php';
+require __DIR__ . '/../lib/albaran_repository.php';
 
 requireAuth();
 
@@ -11,18 +12,10 @@ if ($id <= 0) {
     jsonResponse(['success' => false, 'message' => 'ID inválido'], 422);
 }
 
-$pdo = getPdo($config);
+$albaran = fetchAlbaran(getPdo($config), $id);
 
-$headerStmt = $pdo->prepare('SELECT * FROM albaran_headers WHERE id = :id');
-$headerStmt->execute([':id' => $id]);
-$header = $headerStmt->fetch();
-
-if (!$header) {
+if ($albaran === null) {
     jsonResponse(['success' => false, 'message' => 'Albarán no encontrado'], 404);
 }
 
-$lineStmt = $pdo->prepare('SELECT * FROM albaran_lines WHERE header_id = :id ORDER BY id ASC');
-$lineStmt->execute([':id' => $id]);
-$lines = $lineStmt->fetchAll();
-
-jsonResponse(['success' => true, 'data' => ['header' => $header, 'lines' => $lines]]);
+jsonResponse(['success' => true, 'data' => $albaran]);

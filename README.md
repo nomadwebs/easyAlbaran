@@ -4,46 +4,33 @@ Aplicación sencilla para gestionar albaranes de una empresa frutícola.
 
 ## Funcionalidades
 
-- Login con credenciales hardcodeadas en `api/authenticate.php` (usando `config.php`).
-- Formulario para crear albarán con cabecera y líneas de detalle.
-- Guardado en MySQL (`albaran_headers` y `albaran_lines`).
-- Listado de albaranes creados.
-- Consulta de detalle por ID.
-- Previsualización del albarán en HTML preparado para impresión/PDF.
-- Envío de albarán por email mediante SMTP autenticado.
+- Login (usuario y contraseña en `config.php`). La sesión se mantiene al recargar.
+- Numeración `0001-26` por año, con primer número configurable por año en `config.php` (`albaran.first_numbers`).
+- Crear, editar, copiar y anular albaranes (los anulados se pueden reactivar; nunca se borran).
+- Vista previa del albarán antes de guardarlo.
+- Maestro de clientes: al escribir el nombre en el albarán se rellenan sus datos.
+- Maestro de productos con tarifa €/kg y descripción (nota interna): al elegir el producto se rellena la tarifa.
+- Impresión desde el navegador, descarga en PDF y envío por email con el PDF adjunto.
 
 ## Estructura
 
-- `public/index.html`: interfaz principal (login + formulario + listado).
-- `public/app.js`: lógica frontend.
-- `api/authenticate.php`: login.
-- `api/postAlbaran.php`: persistencia de albarán.
-- `api/getAlbarans.php`: listado.
-- `api/getAlbaranDetail.php`: detalle.
-- `api/sendAlbarna.php`: envío por SMTP.
-- `api/previewAlbaran.php`: vista para previsualización/imprimir en PDF.
-- `config.php`: configuración centralizada de DB, empresa, auth y SMTP.
-- `sql/schema.sql`: script de creación de base de datos y tablas.
+- `public/index.html` + `public/app.js`: interfaz.
+- `public/api/`: un archivo PHP por acción (albaranes, clientes, productos, PDF, email, sesión).
+- `public/lib/`: utilidades comunes, plantilla del albarán, envío SMTP.
+- `vendor/dompdf/`: librería para generar el PDF (incluida, no necesita Composer).
+- `config.php`: configuración (BD local/producción, empresa, login, SMTP). No se sube a git; plantilla en `config_example.php`.
+- `sql/schema.sql`: esquema completo para una instalación nueva.
+- `sql/migrations/`: cambios para bases de datos ya existentes.
 
 ## Puesta en marcha
 
-1. Crear base de datos:
+1. Base de datos nueva: `mysql -u root -p < sql/schema.sql`.
+   Base de datos existente: ejecutar los scripts de `sql/migrations/` (en orden) desde phpMyAdmin.
+2. Copiar `config_example.php` a `config.php` y revisarlo.
+3. Abrir `http://localhost/easyAlbaran/public/` (XAMPP) o lanzar `php -S localhost:8000 -t public`.
 
-```bash
-mysql -u root -p < sql/schema.sql
-```
+## Email
 
-2. Revisar `config.php` (credenciales DB y SMTP).
-
-3. Levantar servidor local:
-
-```bash
-php -S localhost:8000 -t public
-```
-
-4. Abrir `http://localhost:8000`.
-
-## Nota sobre PDF
-
-La previsualización se genera desde datos persistidos en MySQL (`api/previewAlbaran.php`).
-Desde el navegador puedes usar "Imprimir > Guardar como PDF" sin regenerar el contenido en cada guardado.
+Rellenar `smtp.password` en `config.php` con la contraseña de la cuenta de correo. Con `smtp.reply_to` las respuestas de los clientes llegan a otra dirección.
+Al enviar se abre una ventana con el destinatario (el email del cliente por defecto) y un texto adicional opcional. Con la contraseña vacía,
+el botón de email aparece desactivado. Los datos del servidor se ven en cPanel > Cuentas de correo > Conectar dispositivos.
